@@ -1,0 +1,148 @@
+---
+title: "Data Science I (P8105), Homework 6"
+author: "Max Hyman (mjh2289), "
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+##### Load packages
+```{r, message = FALSE}
+library(tidyverse)
+library(p8105.datasets)
+```
+
+##### Set global plotting options
+```{r}
+knitr::opts_chunk$set(  
+  collapse = TRUE,   
+  fig.width = 10,
+  fig.asp = 0.6,       
+  out.width = "90%",   
+  fig.retina = 2,     
+  dpi = 300
+  ) 
+```
+
+##### Set seed 
+```{r}
+set.seed(7)
+```
+
+# Problem 1
+##### The Washington Post has gathered data on homicides in 50 large U.S. cities and made the data available through a GitHub repository. Create a city_state variable (e.g. “Baltimore, MD”), and a binary variable indicating whether the homicide is solved. Omit cities Dallas, TX; Phoenix, AZ; and Kansas City, MO – these don’t report victim race. Also omit Tulsa, AL – this is a data entry mistake. For this problem, limit your analysis those for whom victim_race is white or black. Be sure that victim_age is numeric.
+```{r, message = FALSE}
+homicides_df <- read_csv("Data/homicide-data.csv") |> 
+  mutate(
+    city_state = str_c(city, state, sep = ", "),
+    homicide_solved = case_when( 
+      disposition == "Open/No arrest" ~ 0,
+      disposition == "Closed without arrest" ~ 0,
+      disposition == "Closed by arrest" ~ 1,
+      ),
+    victim_race = factor(victim_race),
+    victim_age = as.numeric(replace_when(victim_age, victim_age == "Unknown" ~ "")),
+    victim_sex = factor(victim_sex),
+      ) |> 
+  filter(
+    city_state != "Dallas, TX" & city_state != "Phoenix, AZ" & 
+      city_state != "Kansis City, MO" & city_state != "Tulsa, AL",
+    victim_race == "White" | victim_race == "Black",
+    !is.na(victim_age)) |> 
+  select(uid, victim_race, victim_sex, victim_age, city_state, homicide_solved)
+```
+
+ADD description
+
+##### For the city of Baltimore, MD, use the glm function to fit a logistic regression with resolved vs unresolved as the outcome and victim age, sex and race as predictors. Save the output of glm as an R object; apply the broom::tidy to this object; and obtain the estimate and confidence interval of the adjusted odds ratio for solving homicides comparing male victims to female victims keeping all other variables fixed.
+```{r}
+fit_logistic <-  
+  homicides_df |> 
+  filter(city_state == "Baltimore, MD") |> 
+  glm(homicide_solved ~ victim_age + victim_sex + victim_race, data = _, family = binomial())  
+  
+fit_logistic |> 
+  broom::tidy(conf.int = TRUE, exponentiate = TRUE) |>
+  filter(term == "victim_sexMale") |> 
+  select(estimate, conf.low, conf.high) |> 
+  knitr::kable(
+    digits = 3,
+    format.args = list(nsmall = 3),
+    col.names = c(
+      "Adjusted OR", 
+      "Lower 95% CI Limit", 
+      "Upper 95% CI Limit"
+      )
+    )
+```
+
+Add description
+
+##### Now run glm for each of the cities in your dataset, and extract the adjusted odds ratio (and CI) for solving homicides comparing male victims to female victims. Do this within a “tidy” pipeline, making use of purrr::map, list columns, and unnest as necessary to create a dataframe with estimated ORs and CIs for each city.
+```{r, warning = FALSE}
+fit_logistic_all =
+  homicides_df |> 
+  nest(data = -city_state) |> 
+  mutate(
+    models = map(data, \(df) glm(homicide_solved ~ victim_age + victim_sex + victim_race, data = df, family = binomial())),
+    results = map(models, \(df2) broom::tidy(df2, conf.int = TRUE, exponentiate = TRUE))
+    ) |> 
+  select(-data, -models) |> 
+  unnest(results) |> 
+  filter(term == "victim_sexMale") |> 
+  select(city_state, estimate, conf.low, conf.high)
+
+fit_logistic_all |> 
+  arrange(desc(estimate)) |> 
+  slice_head(n = 10) |> 
+  knitr::kable(
+    digits = 3,
+    format.args = list(nsmall = 3),
+    col.names = c(
+      "City, State",
+      "Adjusted OR", 
+      "Lower 95% CI Limit", 
+      "Upper 95% CI Limit"
+      )
+    )
+```
+
+I ran the glm for each city in the dataset and tidied the output as requested, extracting the adjusted odds ratio and 95% confidence interval for solving homicides comparing male to female victims. I printed the ten cities with the greatest adjusted OR of solving homicides of male versus female victims. 
+
+##### Create a plot that shows the estimated ORs and CIs for each city. Organize cities according to estimated OR, and comment on the plot.
+```{r}
+fit_logistic_all |> 
+  arrange(estimate) |> 
+  ggplot() + 
+  geom_point(mapping = aes(x = fct_inorder(city_state), y = estimate)) + 
+  geom_errorbar(mapping = aes(x = fct_inorder(city_state), y = estimate, ymin = conf.low, ymax = conf.high), width = 0.5) +  
+  theme_minimal() + 
+  labs(
+    x = "City, State",
+    y = "Adjusted OR (95% CI)",
+    title = "Odds of Solving Homicides of Male versus Female Victims, by City and State"
+    ) + 
+  scale_y_continuous(labels = scales::label_number(accuracy = 0.01)) + 
+  coord_flip()
+```
+
+This exhibit illustrates... 
+
+# Problem 2
+##### For this problem, we’ll use the Central Park weather data we’ve seen elsewhere. The boostrap is helpful when you’d like to perform inference for a parameter / value / summary that doesn’t have an easy-to-write-down distribution in the usual repeated sampling framework. We’ll focus on a simple linear regression with tmax as the response with tmin and prcp as the predictors, and are interested in the distribution of two quantities estimated from these data: [insert symbols]. Use 5000 bootstrap samples and, for each bootstrap sample, produce estimates of these two quantities. Plot the distribution of your estimates, and describe these in words. Using the 5000 bootstrap estimates, identify the 2.5% and 97.5% quantiles to provide a 95% confidence interval for [insert symbols]. Note: broom::glance() is helpful for extracting [symbol] from a fitted regression, and broom::tidy() (with some additional wrangling) should help in computing [symbol].
+```{r, message = FALSE}
+data("weather_df")
+```
+
+# Problem 3
+##### In this problem, you will analyze data gathered to understand the effects of several variables on a child’s birthweight. Load and clean the data for regression analysis (i.e. use appropriate variable names, convert numeric to factor where appropriate, check for the presence of missing data, etc.).
+```{r}
+
+```
+
+##### Propose a regression model for birthweight. This model may be based on a hypothesized structure for the factors that underly birthweight, on a data-driven model-building process, or a combination of the two. Describe your modeling process and show a plot of model residuals against fitted values – use add_predictions and add_residuals in making this plot.
+```{r}
+```
+
+##### Compare your model to two others: (1) One using length at birth and gestational age as predictors (main effects only), and (2) One using head circumference, length, sex, and all interactions (including the three-way interaction) between these. Make this comparison in terms of the cross-validated prediction error; use crossv_mc and functions in purrr as appropriate.
+```{r}
+```

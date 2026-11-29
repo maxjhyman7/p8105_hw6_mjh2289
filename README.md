@@ -1,1 +1,1 @@
-# p8105_hw6_mjh2289
+Homework 6 for Data Science I (P8105)
