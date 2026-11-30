@@ -172,19 +172,18 @@ beta_df <-
     values_from = estimate
   ) |> 
   mutate(beta_1_beta_2 = tmin / prcp) |> 
-  select(beta_1_beta_2)
+  select(tmin, prcp, beta_1_beta_2)
 
 beta_df |> 
   print(n = 10)
 ```
 
-Description
+I performed a bootstrap with 5000 samples as requested, producing estimates of $\hat{r}^2$ and $\frac{\hat{\beta}_1}{\hat{\beta}_2}$. I printed the first ten estimates for each quantity. 
 
 ##### Plot the distribution of your estimates, and describe these in words. Using the 5000 bootstrap estimates, identify the 2.5% and 97.5% quantiles to provide a 95% confidence interval for $\hat{r}^2$ and $\frac{\hat{\beta}_1}{\hat{\beta}_2}$. Note: broom::glance() is helpful for extracting $\hat{r}^2$ from a fitted regression, and broom::tidy() should help in computing $\frac{\hat{\beta}_1}{\hat{\beta}_2}$.
 ```{r}
 r_squared_df |> 
   summarize(
-    mean = mean(r.squared),
     ci_lower = quantile(r.squared, 0.025), 
     ci_upper = quantile(r.squared, 0.975)
     )
@@ -204,12 +203,11 @@ r_squared_df |>
     )
 ```
 
-Description
+The distribution of $\hat{r}^2$ appears normally distributed. The 95% confidence interval estimate of $\hat{r}^2$ from the 2.5% and 97.5% quantiles of the 5000 bootstrap samples for a linear regression with `tmax` as the response with `tmin` and `prcp` as the predictors is 0.934 to 0.947. Accordingly, I am 95% confident that $r^2$ is between 93.4% and 94.7%, meaning that nearly all of the variation in `tmax` is explained by the estimated model.
 
 ```{r}
 beta_df |> 
   summarize(
-    mean = mean(beta_1_beta_2),
     ci_lower = quantile(beta_1_beta_2, 0.025), 
     ci_upper = quantile(beta_1_beta_2, 0.975)
     )
@@ -229,8 +227,7 @@ beta_df |>
     )
 ```
 
-Description
-
+The distribution of $\hat{r}^2$ appears mostly normally distributed, albeit with minor left skew. The 95% confidence interval estimate of $\frac{\hat{\beta}_1}{\hat{\beta}_2}$ from the 2.5% and 97.5% quantiles of the 5000 bootstrap samples for a linear regression with `tmax` as the response with `tmin` and `prcp` as the predictors is -277 to -126.  Accordingly, I am 95% confident that $\frac{\beta_1}{\beta_2}$ is between -277 and -126, meaning that the population effect of `tmin` on `tmax` is generally much greater and of a different sign (positive versus negative) than `prcp` on `tmax`. 
 
 # Problem 3
 ##### In this problem, you will analyze data gathered to understand the effects of several variables on a child’s birthweight. Load and clean the data for regression analysis (i.e. use appropriate variable names, convert numeric to factor where appropriate, check for the presence of missing data, etc.).
